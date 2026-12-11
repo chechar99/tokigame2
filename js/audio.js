@@ -153,6 +153,25 @@ const Sound = (() => {
         { drum: true, notes: S('k - h - s - h k k - h - s - h -') },
       ],
     },
+    // Chacarera de la sal: melody in two groups of three against a bass in three.
+    salinas: {
+      step: 0.162,
+      tracks: [
+        { wave: 'triangle', vol: 0.23, gate: 1.35, notes: S('D5 - F#5 A5 - F#5 E5 - D5 B4 - - G4 B4 D5 G5 - F#5 E5 - C#5 A4 - - D5 - F#5 A5 - B5 A5 - F#5 E5 D5 - G5 - E5 C#5 - A4 D5 - - - A4 C#5') },
+        { wave: 'sine', vol: 0.095, gate: 0.68, notes: S('- A4 D5 - A4 - - B3 F#4 - D4 - - D4 G4 - B4 - - E4 A4 - C#5 - - A4 D5 - A4 - - F#4 B4 - D5 - - E4 A4 - C#5 - - A3 D4 - F#4 -') },
+        { wave: 'triangle', vol: 0.22, gate: 0.85, notes: bassLine(['D3', 'B2', 'G2', 'A2', 'D3', 'B2', 'A2', 'D3'], ['r', '', 'f', '', 'o', '']) },
+        { drum: true, notes: S('k - h - k h k - h s - h') },
+      ],
+    },
+    // Reloj sideral: a sparse bell motif over rising, interlocking arpeggios.
+    observatorio: {
+      step: 0.194,
+      tracks: [
+        { wave: 'sine', vol: 0.27, gate: 2.4, notes: S('B5 - - - F#5 - A5 - E5 - - - - - B4 - A5 - - - E5 - G5 - D5 - - - - - A4 - G5 - - - D5 - F#5 - C#5 - - - - - E5 - F#5 - - B5 - - A#5 - B5 - - - - - - -') },
+        { wave: 'triangle', vol: 0.13, gate: 0.85, notes: S('- F#4 B4 - D5 - A4 - - G4 B4 - D5 - F#5 - - E4 A4 - C#5 - G4 - - F#4 A4 - C#5 - E5 - - D4 G4 - B4 - F#4 - - E4 G4 - B4 - D5 - - F#4 A#4 - C#5 - E5 - - F#4 B4 - D5 - F#5 -') },
+        { wave: 'sine', vol: 0.29, gate: 2.1, notes: bassLine(['B2', 'G2', 'A2', 'F#2', 'G2', 'E2', 'F#2', 'B2'], ['r', '', '', '', 'f', '', '', '']) },
+      ],
+    },
     storm: {
       step: 0.22,
       tracks: [
