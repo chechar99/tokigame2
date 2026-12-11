@@ -4,6 +4,7 @@
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#140e22",
-  "theme_color": "#140e22"
+  "background_color": "#18383a",
+  "theme_color": "#18383a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }
