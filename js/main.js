@@ -1,11 +1,11 @@
 'use strict';
 
 const Input = {
-  jumpHeld: false, jumpPressed: false, barkPressed: false, action: false, esc: false, keyI: false,
+  jumpHeld: false, jumpPressed: false, barkPressed: false, action: false, esc: false, keyI: false, keyN: false,
   tap: null, jumpPointer: null, barkFlash: 0,
   endFrame() {
     this.jumpPressed = false; this.barkPressed = false; this.action = false;
-    this.esc = false; this.keyI = false; this.tap = null;
+    this.esc = false; this.keyI = false; this.keyN = false; this.tap = null;
   },
 };
 
@@ -81,6 +81,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'Escape' || k === 'KeyP') Input.esc = true;
   if (k === 'KeyM') Sound.toggleMute();
   if (k === 'KeyI') Input.keyI = true;
+  if (k === 'KeyN') Input.keyN = true;
 });
 
 window.addEventListener('keyup', (e) => {
@@ -168,4 +169,5 @@ function frame(now) {
 
 buildArt();
 buildGameArt();
+buildDestinosArt();
 requestAnimationFrame(frame);

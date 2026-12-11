@@ -59,10 +59,6 @@ const Hallazgos = (() => {
     if (L.length > 420) supply(140, Game.levelIndex % 2 ? 'feather' : 'magnet');
   }
 
-  function speedAt(x) {
-    return (L.def.speed + (L.def.speedMax - L.def.speed) * clamp(x / L.length, 0, 1)) * (1 + 0.12 * L.loop);
-  }
-
   function generateStop(x) {
     if (L.boss || L.finished || L.finishPlaced || L.findStage > 2) return 0;
     const stage = L.findStage;
@@ -78,7 +74,7 @@ const Hallazgos = (() => {
 
     const beacons = (Game.levelIndex + stage) % 2 === 0;
     const lead = x + (stage === 0 ? 70 : 150);
-    const speed = speedAt(lead);
+    const speed = routeSpeedAt(lead);
     const spacing = Math.max(92, Math.ceil(speed * 0.70)); // longer than bark cooldown
     const arcSpacing = Math.ceil(speed * 1.32); // land, then set up a second takeoff
     const last = beacons ? lead + 3 * spacing : lead + arcSpacing + Math.ceil(speed * 0.74);
