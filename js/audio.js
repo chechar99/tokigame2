@@ -2,7 +2,7 @@
 
 const Sound = (() => {
   let ac = null, master, musicG, sfxG, noiseBuf;
-  let muted = localStorage.getItem('toki_muted') === '1';
+  let muted = Pocket.get('toki_muted') === '1';
   let song = null, songName = null, step = 0, nextT = 0, timer = null;
 
   const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -214,7 +214,7 @@ const Sound = (() => {
 
   function setMuted(m) {
     muted = m;
-    localStorage.setItem('toki_muted', m ? '1' : '0');
+    Pocket.set('toki_muted', m ? '1' : '0');
     if (master) master.gain.setTargetAtTime(m ? 0 : 0.6, ac.currentTime, 0.02);
   }
 

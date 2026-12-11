@@ -8,6 +8,12 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const IS_TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
+// El recorrido también funciona en una pestaña privada o sin almacenamiento.
+const Pocket = {
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { /* Sólo esta sesión. */ } },
+};
+
 function resize() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;

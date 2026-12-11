@@ -9,27 +9,27 @@ const LEVELS = [
   {
     theme: 'sierras', name: 'SIERRAS DE CÓRDOBA', music: 'sierras', boss: 'pelado',
     tip: '¡Cuidado con arroyos y lluvia!\nAl final te espera el Pelado.',
-    length: 5600, speed: 92, speedMax: 114,
+    length: 2400, speed: 92, speedMax: 108,
   },
   {
     theme: 'docta', name: 'BARRIO DOCTA', music: 'docta', boss: 'gato',
     tip: '¡Ojo con el agua del barrio!\nAl final: un gato gigante.',
-    length: 6400, speed: 100, speedMax: 126,
+    length: 3500, speed: 102, speedMax: 126,
   },
   {
     theme: 'parque', name: 'PARQUE DE NOCHE', music: 'parque', boss: 'gato',
     tip: 'Faroles, bancos y charcos.\nAl final: un gato gigante.',
-    length: 6000, speed: 96, speedMax: 118,
+    length: 3100, speed: 98, speedMax: 118,
   },
   {
     theme: 'atardecer', name: 'ATARDECER EN EL RÍO', music: 'atardecer', boss: 'pelado',
     tip: 'El sol baja sobre el río.\nAl final te espera el Pelado.',
-    length: 6200, speed: 98, speedMax: 122,
+    length: 2800, speed: 96, speedMax: 116,
   },
   {
     theme: 'circo', name: 'CIRCO EN CÓRDOBA', music: 'circo', boss: 'payaso',
     tip: '¡Cañones, trampolines y luces!\nAl final: el Payaso Malabares.',
-    length: 6800, speed: 102, speedMax: 128,
+    length: 3300, speed: 102, speedMax: 124,
   },
 ];
 
@@ -85,7 +85,7 @@ const Game = {
   state: 'boot', t: 0, stateT: 0, fade: 0,
   levelIndex: 0, score: 0, sogas: 0, hearts: 3,
   levelStartScore: 0, levelStartSogas: 0, levelStartHearts: 3,
-  high: +(localStorage.getItem('toki_high') || 0),
+  high: Math.max(0, Number(Pocket.get('toki_high')) || 0),
   combo: 0, comboT: 0, shake: 0, flash: 0, speed: 90,
 };
 
@@ -99,36 +99,25 @@ const DECO_IMG = {};
 function saveHigh() {
   if (Game.score > Game.high) {
     Game.high = Game.score;
-    localStorage.setItem('toki_high', String(Game.high));
+    Pocket.set('toki_high', String(Game.high));
   }
 }
 
 // ================= Nivel =================
-function shuffleOrder() {
-  const order = LEVELS.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = randi(0, i);
-    const tmp = order[i];
-    order[i] = order[j];
-    order[j] = tmp;
-  }
-  Game.order = order;
-}
-
 function newGame() {
   Game.score = 0; Game.sogas = 0; Game.hearts = 3;
-  shuffleOrder();
   startLevel(0);
 }
 
 function startLevel(i) {
   Game.levelIndex = i;
-  const def = LEVELS[Game.order[i % LEVELS.length]];
+  const def = trailLevel(i);
   Game.levelStartScore = Game.score;
   Game.levelStartSogas = Game.sogas;
   Game.levelStartHearts = Game.hearts;
+  stampTrail(i);
   L = {
-    def, theme: def.theme, loop: Math.floor(i / LEVELS.length), length: def.length,
+    def, theme: def.theme, loop: Math.floor(i / TRAIL.length), length: def.length,
     objects: [], plats: [], gaps: [], nextGen: 320, nextDeco: -40,
     finishPlaced: false, finished: false, damage: false, animals: 0, sogas: 0, bonus: 0,
     lastPower: 0, lastPat: null, bossAt: 0, boss: null, shots: [],
@@ -789,10 +778,12 @@ function updateWorld(dt, control) {
 }
 
 function levelComplete() {
+  if (L.finished) return;
   L.finished = true;
   L.bonus = L.damage ? 0 : 500;
   Game.score += L.bonus;
   saveHigh();
+  stampTrail(Game.levelIndex + 1, Game.levelIndex + 1 === TRAIL.length);
   Sound.stop();
   Sound.sfx('levelDone');
   setState('levelDone');
