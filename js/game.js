@@ -1482,6 +1482,16 @@ function drawToki(cx) {
     }
   }
   const blink = T.invuln > 0 && Math.floor(T.invuln * 14) % 2 === 0;
+  if (T.magnet > 0 || (T.feather > 0 && !T.onGround)) {
+    const magnetic = T.magnet > 0, glow = magnetic ? '#9dffd5' : '#eccbff';
+    for (let i = 0; i < 3; i++) {
+      const phase = Game.t * 4 + i * 2.094;
+      const px = magnetic ? x + Math.round(16 * Math.cos(phase)) : x - 13 - i * 4;
+      const py = y - 10 + Math.round((magnetic ? 8 : 3) * Math.sin(phase));
+      ctx.fillStyle = magnetic ? '#3e8074' : '#81648e'; ctx.fillRect(px - 1, py, 3, 1);
+      ctx.fillStyle = glow; ctx.fillRect(px, py - 1, 1, 3);
+    }
+  }
   if (!blink) ctx.drawImage(tokiFrame(), x - 14, y - 21);
   if (T.umbrella > 0 && (T.umbrella > 2 || Math.floor(T.umbrella * 8) % 2)) {
     ctx.drawImage(ART.umbrella, x - 4, y - 36 + Math.round(Math.sin(Game.t * 6)));

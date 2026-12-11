@@ -40,6 +40,10 @@ function buildToki(o) {
     P.r(14, 11 + b, 3, 3, TK.W); P.r(16, 9 + b, 4, 5, TK.W); P.r(15, 13 + b, 4, 1, TK.G);
     // cuello
     P.r(18, 5 + b, 2, 4, TK.B); P.r(19, 6 + b, 3, 5, TK.W);
+    // El pañuelo de la postal flamea hacia atrás al correr.
+    P.r(16, 7 + b, 6, 2, '#c65339'); P.r(18, 9 + b, 3, 1, '#943e35');
+    P.p(19, 10 + b, '#e47748'); P.r(18, 7 + b, 3, 1, '#ffbe75');
+    P.r(13, 6 + b - (o.ear === 1 ? 1 : 0), 4, 1, '#df7046'); P.p(16, 7 + b, '#f4a35a');
     // cabeza
     P.r(18, 2 + b, 6, 5, TK.B); P.r(19, 1 + b, 4, 1, TK.B);
     if (o.mouth) {
@@ -100,6 +104,7 @@ function buildPortrait() {
   return sprite(40, 40, (P) => {
     const B = TK.B, D = TK.D, L = TK.L, Wh = TK.W, G = TK.G, E = TK.E;
     P.e(20, 38, 14, 7, Wh);
+    P.r(10, 34, 20, 3, '#c65339'); P.r(14, 37, 10, 2, '#df7046'); P.r(17, 39, 3, 1, '#943e35');
     P.e(8, 12, 5, 7, B); P.e(32, 12, 5, 7, B);
     P.e(8, 13, 3, 5, D); P.e(32, 13, 3, 5, D);
     P.e(6, 6, 3, 2, D); P.e(34, 6, 3, 2, D);
