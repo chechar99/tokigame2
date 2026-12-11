@@ -36,7 +36,7 @@ function resumeGame() {
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  Sound.init();
+  if (Game.state !== 'paused') Sound.init();
   if (Game.state === 'boot' || Game.state === 'title') tryFullscreen();
   const p = toGame(e);
   Input.tap = p;
@@ -63,8 +63,8 @@ function releasePointer(e) {
     Input.jumpPointer = null;
   }
 }
-canvas.addEventListener('pointerup', releasePointer);
-canvas.addEventListener('pointercancel', releasePointer);
+window.addEventListener('pointerup', releasePointer);
+window.addEventListener('pointercancel', releasePointer);
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 const JUMP_KEYS = ['Space', 'ArrowUp', 'KeyW', 'KeyZ'];
@@ -73,7 +73,7 @@ const BARK_KEYS = ['KeyX', 'KeyC', 'KeyB', 'ShiftLeft', 'ShiftRight', 'ArrowRigh
 window.addEventListener('keydown', (e) => {
   const k = e.code;
   if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
-  Sound.init();
+  if (Game.state !== 'paused') Sound.init();
   if (e.repeat) return;
   if (JUMP_KEYS.includes(k)) { Input.jumpHeld = true; Input.jumpPressed = true; Input.action = true; }
   if (BARK_KEYS.includes(k)) { Input.barkPressed = true; Input.barkFlash = 0.15; }
@@ -122,7 +122,7 @@ function update(dt) {
       break;
     }
     case 'levelDone':
-      updateWorld(dt, false);
+      updateParticles(dt);
       if (Game.stateT > 1.8 && Input.action) {
         Sound.sfx('select');
         if (Game.levelIndex + 1 === TRAIL.length) VictoryScene.start();

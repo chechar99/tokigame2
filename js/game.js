@@ -125,6 +125,7 @@ function startLevel(i) {
   Object.assign(toki, {
     x: 0, y: GROUND, vy: 0, onGround: true, jumps: 0, coyote: 0, buffer: 0, anim: 0,
     invuln: 0, barkT: 0, barkCd: 0, umbrella: 0, wetT: 0, dustT: 0,
+    assistedLift: false, wallT: 0,
   });
   camX = toki.x - TOKI_SX;
   particles = []; texts = [];
@@ -277,7 +278,7 @@ const PAT = {
     return 40;
   },
   cannon(x) {
-    addObj({ type: 'cannon', x: x + 12, w: 28, t: rand(0, 2.5), fired: false });
+    addObj({ type: 'cannon', x: x + 12, w: 28, t: 0, fired: false });
     addSogaArc(x, 5, 52, 38);
     return 56;
   },
@@ -446,7 +447,15 @@ function updateToki(dt, control) {
   // avance y paredes
   let nx = T.x + Game.speed * dt;
   for (const p of L.plats) {
-    if (T.y > p.top + 2 && T.x + 9 <= p.x + 1 && nx + 9 > p.x) nx = p.x - 9;
+    if (p.kind !== 'tightrope' && T.y > p.top + 2 && T.x + 9 <= p.x + 1 && nx + 9 > p.x) nx = p.x - 9;
+  }
+  if (control && Game.speed && nx <= T.x + 0.01 && T.onGround) {
+    T.wallT += dt;
+    if (T.wallT > 0.35 && T.wallT - dt <= 0.35) {
+      floatText(T.x + 8, T.y - 32, '¡SALTÁ!', '#fff0b0', 1.2);
+    }
+  } else {
+    T.wallT = 0;
   }
   T.x = nx;
 
@@ -465,7 +474,8 @@ function updateToki(dt, control) {
       for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; spawn(T.x, T.y - 4, Math.cos(a) * 50, Math.sin(a) * 25, 0.3, '#ffffff', { kind: 'star' }); }
     }
   }
-  if (!(control && Input.jumpHeld) && T.vy < -110) T.vy = -110;
+  if (T.vy >= 0 || (control && Input.jumpPressed)) T.assistedLift = false;
+  if (!T.assistedLift && !(control && Input.jumpHeld) && T.vy < -166) T.vy = -166;
 
   // ladrido
   if (control && Input.barkPressed && T.barkCd <= 0) bark();
@@ -505,6 +515,7 @@ function updateToki(dt, control) {
     }
     if (trampoline) {
       T.vy = -320;
+      T.assistedLift = true;
       T.onGround = false;
       T.jumps = 1;
       Sound.sfx('bounce');
@@ -519,11 +530,12 @@ function updateToki(dt, control) {
 
   // caída al arroyo
   const g = overGap(T.x);
-  if (g && T.y > GROUND + 10) {
+  if (T.y > GROUND + 10) {
     splash(T.x, GROUND + 6, 22);
     Sound.sfx('splash');
     damage(true);
-    T.x = g.x1 + 12; T.y = GROUND - 20; T.vy = -220; T.jumps = 1; T.onGround = false;
+    if (g) T.x = g.x1 + 12;
+    T.y = GROUND - 20; T.vy = -220; T.jumps = 1; T.onGround = false; T.assistedLift = true;
   }
 
   // animación y polvo
@@ -725,17 +737,18 @@ const UPD = {
     if (!o.fired && o.x < toki.x + 90 && o.x > toki.x - 20) {
       o.fired = true;
       Sound.sfx('cannon');
-      addShot({ kind: 'cannonball', x: o.x + 8, y: GROUND - 16, vx: 140, vy: -180, g: 600 });
+      addShot({ kind: 'cannonball', x: o.x - 4, y: GROUND - 12, vx: -54, vy: -111, g: 380 });
     }
   },
   balloon(o, dt) {
     o.t += dt;
     if (o.phase === 'idle') {
-      o.y += Math.sin(o.t * 2) * 0.3;
-      if (hitToki(o.x - 10, o.y - 18, o.x + 10, o.y + 2) && toki.vy >= 0) {
+      o.y = GROUND - 54 + Math.sin(o.t * 2) * 4;
+      if (hitToki(o.x - 10, o.y - 18, o.x + 10, o.y + 16) && toki.vy >= 0) {
         o.phase = 'ride';
         o.rideT = 0;
         toki.vy = -240;
+        toki.assistedLift = true;
         toki.jumps = 0;
         Sound.sfx('bounce');
       }
@@ -754,10 +767,11 @@ function updateWorld(dt, control) {
   if (L.boss) Game.speed = 0;
   else {
     const prog = clamp(toki.x / L.length, 0, 1);
-    Game.speed = (L.def.speed + (L.def.speedMax - L.def.speed) * prog) * (1 + 0.12 * L.loop);
+    Game.speed = (L.def.speed + (L.def.speedMax - L.def.speed) * prog) * (1 + 0.10 * Math.min(4, L.loop));
   }
   if (Game.comboT > 0) { Game.comboT -= dt; if (Game.comboT <= 0) Game.combo = 0; }
   updateToki(dt, control);
+  if (Game.state === 'gameover') return;
   if (!L.finished && !L.boss && L.bossAt && toki.x >= L.bossAt) startBoss();
   camX = toki.x - TOKI_SX;
   if (!L.boss) {
@@ -768,11 +782,15 @@ function updateWorld(dt, control) {
       spawn(camX + rand(0, W), rand(16, 80), rand(-14, -3), rand(2, 10), rand(1.6, 2.8), choice(['#ffd0a0', '#ffe8c0', '#ffb070']), { kind: 'dust', size: 1 });
     }
   }
-  for (const o of L.objects) { const f = UPD[o.type]; if (f) f(o, dt); }
+  for (const o of L.objects) {
+    const f = UPD[o.type]; if (f) f(o, dt);
+    if (Game.state === 'gameover') return;
+  }
   L.objects = L.objects.filter((o) => !o.dead && o.x + (o.w || 30) > camX - 100);
   L.plats = L.plats.filter((p) => p.x + p.w > camX - 100);
   L.gaps = L.gaps.filter((g) => g.x1 > camX - 100);
   if (L.boss) updateBoss(dt);
+  else if (L.shots.length) updateShots(dt);
   updateParticles(dt);
   Game.shake = Math.max(0, Game.shake - dt);
 }
@@ -832,7 +850,7 @@ function createBoss(kind) {
 
 function clearArena() {
   const x0 = camX - 50, x1 = camX + W + 80;
-  const bad = new Set(['puddle', 'gap', 'tub', 'sprinkler', 'fountain', 'cloud', 'plat', 'power']);
+  const bad = new Set(['puddle', 'gap', 'tub', 'sprinkler', 'fountain', 'cloud', 'plat', 'power', 'cannon', 'balloon']);
   L.objects = L.objects.filter((o) => {
     if (!bad.has(o.type)) return true;
     return o.x > x1 || o.x + (o.w || 30) < x0;
@@ -968,11 +986,10 @@ function launchClaw(b) {
 
 function throwJuggleBall(b, high) {
   const x = b.x + 8;
-  const dist = Math.max(80, x - toki.x);
-  const speed = clamp(dist / 1.0, 110, 200);
-  const vy = high ? -140 : -80;
+  const t = high ? 1.18 : 0.92, g = high ? 310 : 205;
+  const endY = GROUND - (high ? 33 : 10), y = GROUND - 20;
   const colors = ['#ff3050', '#40d0ff', '#f8e040', '#50ff70'];
-  addShot({ kind: 'juggleball', x, y: GROUND - 20, vx: -speed, vy, g: 500, color: choice(colors) });
+  addShot({ kind: 'juggleball', x, y, vx: (toki.x - x) / t, vy: (endY - y) / t - g * t / 2, g, color: choice(colors) });
   Sound.sfx('whoosh');
 }
 
@@ -980,15 +997,15 @@ function updateShots(dt) {
   const barking = toki.barkT > 0.1;
   for (const s of L.shots) {
     s.t += dt;
-    s.vy += s.g * dt;
     s.x += s.vx * dt;
-    s.y += s.vy * dt;
+    s.y += s.vy * dt + s.g * dt * dt / 2;
+    s.vy += s.g * dt;
     if (s.kind !== 'claw' && s.y > GROUND - 2) {
       s.dead = true;
       spawn(s.x, GROUND - 1, rand(-16, 16), rand(-24, -6), 0.22, '#d8c8a8', { kind: 'dust', size: 2 });
       continue;
     }
-    if (barking && (s.kind !== 'cannonball')) {
+    if (barking && !s.reflected && s.kind !== 'cannonball') {
       const dx = s.x - toki.x;
       const reach = s.kind === 'claw' ? 72 : 100;
       const vert = s.kind === 'claw' ? 26 : 44;
@@ -998,8 +1015,11 @@ function updateShots(dt) {
         sparkle(s.x, s.y, 5, '#ffffff');
         floatText(s.x, s.y - 12, '¡FUERA!', '#ffffff', 0.4);
         if (s.kind === 'juggleball' && L.boss && L.boss.phase === 'fight') {
-          s.vx = Math.abs(s.vx) * 0.7;
-          s.vy = -120;
+          const b = L.boss, dx = b.x + b.w * 0.4 - s.x;
+          const t = clamp(dx / 245, 0.35, 1.1);
+          s.vx = dx / t;
+          s.g = 165;
+          s.vy = (GROUND - b.h * 0.45 - s.y) / t - s.g * t / 2;
           s.dead = false;
           s.reflected = true;
         }
@@ -1011,6 +1031,7 @@ function updateShots(dt) {
       hitBoss();
       sparkle(s.x, s.y, 8, s.color);
     }
+    if (s.reflected) continue;
     const pad = s.kind === 'claw' ? 7 : (s.kind === 'cannonball' || s.kind === 'juggleball') ? 6 : 5;
     if (hitToki(s.x - pad, s.y - pad, s.x + pad, s.y + 3)) {
       s.dead = true;
@@ -1022,7 +1043,7 @@ function updateShots(dt) {
       }
     }
   }
-  L.shots = L.shots.filter((s) => !s.dead && s.x > camX - 30 && s.y > -40 && s.y < GROUND + 8);
+  L.shots = L.shots.filter((s) => !s.dead && s.x > camX - 30 && s.x < camX + W + 60 && s.y > -40 && s.y < GROUND + 8);
 }
 
 function updatePelado(b, dt) {
@@ -1141,12 +1162,14 @@ function updateGato(b, dt) {
 
 function updatePayaso(b, dt) {
   b.x += (b.homeX - b.x) * Math.min(1, dt * 3);
+  if (b.pending > 0) {
+    b.pending = Math.max(0, b.pending - dt);
+    if (b.pending === 0) throwJuggleBall(b, true);
+  }
   b.nextJuggle -= dt;
   if (b.nextJuggle <= 0) {
-    const count = b.hp > Math.ceil(b.maxHp / 2) ? 1 : 2;
-    for (let i = 0; i < count; i++) {
-      setTimeout(() => throwJuggleBall(b, Math.random() < 0.4), i * 250);
-    }
+    throwJuggleBall(b, false);
+    if (b.hp <= Math.ceil(b.maxHp / 2)) b.pending = 0.42;
     b.nextJuggle = rand(1.2, 2.0);
     b.juggling = 0.4;
   }
@@ -1388,7 +1411,7 @@ const DRAW = {
       if (o.state === 'flee') { img = ART.hare.run[o.y < GROUND - 4 ? 0 : 1]; ax = 11; ay = 12; }
       else { img = ART.hare.sit[Math.floor(o.t) % 3 === 0 ? 1 : 0]; ax = 9; ay = 15; }
     } else if (o.kind === 'payaso') {
-      const p = ART.payaso;
+      const p = ART.clown;
       if (o.state === 'flee') { img = p.walk[Math.floor(o.t * 10) % 2]; ax = 10; ay = 18; }
       else { img = p.stand[Math.floor(o.t * 2) % 2]; ax = 9; ay = 18; }
     } else {
@@ -1401,7 +1424,13 @@ const DRAW = {
     if (o.state === 'alert' || (o.state === 'flee' && o.t < 0.3)) drawText('!', x, y - ay - 9, '#ff4050', { outline: '#1a1020', align: 'center' });
   },
   cannon(o, cx) {
-    ctx.drawImage(ART.cannon, Math.round(o.x - cx) - 8, GROUND - 20);
+    const x = Math.round(o.x - cx);
+    ctx.drawImage(flipH0(ART.cannon), x - 8, GROUND - 20);
+    if (!o.fired && o.x - toki.x < 160) {
+      drawText('!', x + 7, GROUND - 30, '#ffdc63', { outline: '#452834' });
+      ctx.fillStyle = Math.floor(o.t * 10) % 2 ? '#ff804a' : '#ffe794';
+      ctx.fillRect(x - 5, GROUND - 13, 3, 3);
+    }
   },
   balloon(o, cx) {
     if (o.phase === 'gone') return;
@@ -1432,6 +1461,17 @@ function tokiFrame() {
 function drawToki(cx) {
   const T = toki;
   const x = Math.round(T.x - cx), y = Math.round(T.y);
+  // La sombra señala dónde va a aterrizar, también en plataformas elevadas.
+  let floor = overGap(T.x) ? Infinity : GROUND;
+  for (const p of L.plats) {
+    if (T.x >= p.x && T.x <= p.x + p.w && p.top >= T.y - 1) floor = Math.min(floor, p.top);
+  }
+  if (Number.isFinite(floor)) {
+    const r = Math.max(3, 10 - Math.round((floor - T.y) / 11));
+    ctx.fillStyle = 'rgba(27,25,40,.34)';
+    ctx.fillRect(x - r, floor - 1, r * 2, 1);
+    ctx.fillRect(x - r + 2, floor, r * 2 - 4, 1);
+  }
   if (T.barkT > 0) {
     ctx.fillStyle = '#ffffff';
     const k = 0.32 - T.barkT;
@@ -1458,7 +1498,7 @@ function drawWorld() {
   for (const o of obj) if (o.type === 'deco') DRAW.deco(o, cx);
   drawGround(L.theme, cx, L.gaps);
   for (const o of obj) if (o.type === 'gap' || o.type === 'puddle' || o.type === 'finish') DRAW[o.type](o, cx);
-  for (const o of obj) if (o.type === 'plat' || o.type === 'tub' || o.type === 'sprinkler' || o.type === 'fountain') DRAW[o.type](o, cx);
+  for (const o of obj) if (o.type === 'plat' || o.type === 'tub' || o.type === 'sprinkler' || o.type === 'fountain' || o.type === 'cannon' || o.type === 'balloon') DRAW[o.type](o, cx);
   for (const o of obj) if (o.type === 'soga' || o.type === 'power') DRAW[o.type](o, cx);
   for (const o of obj) if (o.type === 'animal') DRAW.animal(o, cx);
   const dashing = L.boss && L.boss.kind === 'gato' && L.boss.state === 'dash';
@@ -1484,9 +1524,9 @@ function hudButtons() {
 function inRect(p, r) { return p.x >= r.x - 3 && p.x <= r.x + r.w + 3 && p.y >= r.y - 3 && p.y <= r.y + r.h + 3; }
 
 function drawButtonFrame(r) {
-  ctx.fillStyle = '#1a1020'; ctx.fillRect(r.x, r.y, r.w, r.h);
-  ctx.fillStyle = '#f0e0c0'; ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-  ctx.fillStyle = '#3a2a5a'; ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+  ctx.fillStyle = '#193336'; ctx.fillRect(r.x, r.y + 1, r.w, r.h);
+  ctx.fillStyle = '#f1dfab'; ctx.fillRect(r.x, r.y, r.w, r.h - 1);
+  ctx.fillStyle = '#255351'; ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, r.h - 3);
 }
 
 function drawSoundButton(r) {
@@ -1503,25 +1543,29 @@ function drawSoundButton(r) {
 
 function drawHUD() {
   const n = Math.max(3, Game.hearts);
-  for (let i = 0; i < n; i++) ctx.drawImage(i < Game.hearts ? ART.heart : ART.heartEmpty, 3 + i * 9, 3);
-  ctx.drawImage(ART.soga, 3, 12);
-  drawText('X' + Game.sogas, 16, 15, '#fff4d8', { outline: '#1a1020' });
+  const plate = (x, y, w, h) => {
+    ctx.fillStyle = '#1a3438';
+    ctx.fillRect(x + 1, y, w - 2, h); ctx.fillRect(x, y + 1, w, h - 2);
+    ctx.fillStyle = '#4d7670'; ctx.fillRect(x + 2, y + h - 1, w - 4, 1);
+  };
+  plate(2, 2, Math.max(9 * n + 4, 18 + textWidth(String(Game.sogas))), 21);
+  for (let i = 0; i < n; i++) ctx.drawImage(i < Game.hearts ? ART.heart : ART.heartEmpty, 4 + i * 9, 4);
+  ctx.drawImage(ART.soga, 4, 11);
+  drawText(String(Game.sogas), 18, 14, '#fff4d8');
 
-  drawText(String(Game.score).padStart(6, '0'), W / 2, 4, '#ffe070', { align: 'center', outline: '#1a1020' });
+  plate(Math.round(W / 2) - 40, 2, 80, 18);
+  drawText(String(Game.score).padStart(6, '0'), W / 2, 5, '#ffe29a', { align: 'center' });
   const bossFight = L.boss && L.boss.phase !== 'dead';
   const prog = bossFight ? L.boss.hp / L.boss.maxHp : clamp(toki.x / L.length, 0, 1);
   const bw = 70, bx = Math.round(W / 2 - bw / 2), by = 14;
-  ctx.fillStyle = '#1a1020'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
-  ctx.fillStyle = '#4a3a5a'; ctx.fillRect(bx, by, bw, 3);
-  ctx.fillStyle = bossFight ? '#ff4060' : '#f0a040';
+  ctx.fillStyle = '#385555'; ctx.fillRect(bx, by, bw, 3);
+  ctx.fillStyle = bossFight ? '#ff7877' : '#99dfbe';
   ctx.fillRect(bx, by, Math.round(bw * Math.max(0, prog)), 3);
   if (!bossFight) {
     const px = bx + Math.round(bw * prog);
-    ctx.fillStyle = '#1a1020'; ctx.fillRect(px - 3, by - 3, 6, 9);
-    ctx.fillStyle = TK.B; ctx.fillRect(px - 2, by - 2, 4, 7);
-    ctx.fillStyle = TK.W; ctx.fillRect(px - 1, by - 2, 1, 3);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(bx + bw + 3, by - 4, 1, 8);
-    ctx.fillStyle = '#ff5060'; ctx.fillRect(bx + bw + 4, by - 4, 4, 3);
+    ctx.fillStyle = '#fff2b5'; ctx.fillRect(px - 1, by - 1, 3, 5);
+    ctx.fillStyle = '#fff2b5'; ctx.fillRect(bx + bw, by - 3, 1, 6);
+    ctx.fillStyle = '#ff9375'; ctx.fillRect(bx + bw + 1, by - 3, 3, 2);
   } else if (L.boss.phase === 'enter') {
     drawText('¡JEFE!', W / 2, 48, '#ffd84a', { align: 'center', scale: 2, outline: '#3a1608' });
     drawText(L.boss.name, W / 2, 68, '#ffffff', { align: 'center', outline: '#1a1020' });

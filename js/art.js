@@ -1226,8 +1226,8 @@ function buildArt() {
     hornero: buildBird({ body: '#b07040', belly: '#ecd2a8', head: '#9a6038', tail: '#c8602c', beak: '#e0c890', wing: '#8a5028' }),
     paloma: buildBird({ body: '#8e94a8', belly: '#b0b4c4', head: '#6e8a92', tail: '#5a6070', beak: '#d8a0a0', wing: '#70768a', leg: '#d06060' }),
     cotorra: buildBird({ body: '#5cb848', belly: '#b8d4a8', head: '#a8c4b0', tail: '#3c9038', beak: '#e8c090', wing: '#3a8a3a' }),
-    payaso: buildPayasoEnemy(),
   };
+  ART.clown = buildPayasoEnemy();
   ART.hare = buildHare();
   ART.sock = buildSock();
   ART.hairball = buildHairball();
