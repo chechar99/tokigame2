@@ -112,6 +112,9 @@ const Postal = (() => {
       p(dark,[31,8, 36,9, 40,11, 42,15, 41,20, 38,27, 34,29, 31,26, 29,20, 27,15, 28,11]);
       p(burnt,[31,9, 35,10, 39,12, 41,15, 39,21, 36,26, 34,27, 32,25, 31,19, 28,15, 29,12]);
       p(tan,[31,10, 35,10, 38,12, 39,15, 38,18, 37,15, 33,13, 29,13]);
+      r(34,12,2,1,lit); r(36,13,1,1,lit);
+      p('#de9453',[40,37,44,41,48,43,47,44,43,43]);
+      p('#c17240',[57,48,60,49,63,54,60,52]);
     });
   }
 
@@ -130,7 +133,7 @@ const Postal = (() => {
     const norm = a => a.map((v, i) => i % 2 ? v : v * width / 320);
     const sky = plate(width, 112, g => {
       rect(g,0,0,width,112,'#8dc6c0');
-      for (const [y,c] of [[17,'#a5cfbf'],[31,'#bfd7c2'],[44,'#d7dbc0'],[57,'#eedbb8'],[72,'#f8dab0']]) rect(g,0,y,width,112-y,c);
+      for (const [y,c] of [[7,'#96c9bf'],[15,'#a1cebf'],[23,'#add2bf'],[31,'#bad6c0'],[39,'#c7d8c0'],[47,'#d5dabe'],[55,'#e1dbbb'],[63,'#eddcb6'],[72,'#f8dab0']]) rect(g,0,y,width,112-y,c);
       const x = Math.round(width * .666);
       oval(g,x,32,24,24,'#ffe6b4'); oval(g,x,32,21,21,'#ffd68b');
       rect(g,x-18,38,36,1,'#ffe1a3');
@@ -152,6 +155,14 @@ const Postal = (() => {
       p('#f6deb3',[180,71,187,71,167,74,162,74]);
       p('#f6deb3',[138,80,160,78,149,80,140,82,157,83,136,82]);
       p('#f6deb3',[108,95,145,90,155,88,152,90,119,95,108,98,118,100,103,98]);
+      // A tiny capilla serrana beside the river, with adobe walls and a bell gable.
+      const chapel = Math.round(width*.48);
+      rect(g,chapel-6,75,18,1,'#93a18c');
+      rect(g,chapel,70,10,5,'#edd5a5');
+      shape(g,'#ae705a',[chapel-2,70,chapel+2,67,chapel+7,67,chapel+11,70]);
+      rect(g,chapel+1,65,3,7,'#f4ddb0'); rect(g,chapel+2,66,1,2,'#907d72');
+      rect(g,chapel+2,64,1,1,'#af7866'); rect(g,chapel+6,72,2,3,'#9b8a78');
+      rect(g,chapel-4,69,2,6,'#889a84'); rect(g,chapel+12,71,2,4,'#899982');
       ridge('#648979',[0,70,13,71,25,75,40,76,57,81,72,82,92,87,109,88,125,92,145,94,134,97,320,107]);
       p('#8da88a',[0,73,19,75,37,79,60,83,67,85,59,85,37,80,25,79,13,76,0,75]);
       p('#527767',[0,76,12,77,20,81,38,84,53,85,61,89,78,90,84,92,111,96,94,96,60,93,35,87,18,86,0,83]);
@@ -261,11 +272,12 @@ const Postal = (() => {
   function menu(b,save) {
     cta(b.start,save ? 'CONTINUAR' : 'JUGAR','ENTER');
     secondary(b.intro,'VER INTRO');
-    if (save) secondary(b.fresh,'NUEVA');
+    if (save) secondary(b.fresh,b.fresh.w>80 ? 'NUEVA PARTIDA' : 'NUEVA');
     rect(ctx,b.sound.x-1,b.sound.y+3,1,b.sound.h-7,rule); soundIcon(b.sound);
     rect(ctx,0,160,W,20,ink);
     drawText(IS_TOUCH ? 'DER: SALTAR / IZQ: LADRAR' : 'ESP: SALTAR / X: LADRAR',8,167,paper);
-    const right = save ? 'ETAPA '+String(save.stage).padStart(2,'0') : (W<285 ? 'RÉC ' : 'RÉCORD ') + String(Game.high).padStart(6,'0');
+    const savedStage = save && (save.name==='CASA' ? 'CASA' : 'ETAPA '+String(save.stage).padStart(2,'0'));
+    const right = save ? (save.loop>1?'V'+save.loop+' / ':'')+savedStage : (W<285 ? 'RÉC ' : 'RÉCORD ') + String(Game.high).padStart(6,'0');
     drawText(right,W-8,167,gold,{align:'right'});
   }
   function card(x,y,w,h) {
@@ -280,7 +292,7 @@ const Postal = (() => {
     drawText('¿VOLVER AL PRINCIPIO?',x+12,68,ink);
     const info = 'SE REEMPLAZARÁ TU ETAPA '+String(save.stage).padStart(2,'0')+'.';
     drawText(info,x+12,82,muted);
-    cta(b.cancel,'VOLVER'); secondary(b.confirm,'SÍ, REINICIAR');
+    cta(b.cancel,'VOLVER'); secondary(b.confirm,IS_TOUCH?'SÍ, REINICIAR':'N: REINICIAR');
   }
   const stamps = new Map();
   function makeStamp(theme) {
@@ -336,12 +348,28 @@ const Postal = (() => {
     if (!stamps.has(theme)) stamps.set(theme,makeStamp(theme));
     ctx.drawImage(stamps.get(theme),x,y,w,h);
   }
+  function postmark(cx,cy) {
+    ctx.save(); ctx.globalAlpha=.88;
+    for (let k=0;k<3;k++) {
+      for (let x=0;x<18;x++) rect(ctx,cx-24+x,cy-5+k*3+Math.round(Math.sin(x*.31)),1,1,warm);
+    }
+    for (let y=-9;y<=9;y++) for (let x=-9;x<=9;x++) {
+      const r=x*x+y*y;
+      if (r<=91 && r>68) rect(ctx,cx+x,cy+y,1,1,warm);
+    }
+    // The club's inked paw, canceling a stamp only after the stage is finished.
+    oval(ctx,cx,cy+2,3,2,warm);
+    for (const [x,y] of [[-4,-1],[-1,-4],[2,-4],[4,-1]]) rect(ctx,cx+x,cy+y,2,2,warm);
+    ctx.restore();
+  }
   function journey(done) {
     if (done && Game.stateT<.64) return;
     const progress = clamp((Game.stateT - (done ? .64 : 0))*5,0,1);
     const w = Math.min(290,W-18), x = Math.round((W-w)/2);
-    const h = done ? 150 : 136, y = Math.round((H-h)/2+8*(1-progress)*(1-progress));
-    const num = String(Game.levelIndex % LEVELS.length + 1).padStart(2,'0');
+    const tips = done ? [] : wrapText(L.def.tip,Math.floor((w-23)/6));
+    const h = done ? 150 : Math.max(136,108+tips.length*10);
+    const y = Math.round((H-h)/2+8*(1-progress)*(1-progress));
+    const num = String(Game.levelIndex % TRAIL.length + 1).padStart(2,'0');
     const pad = 12, right = x+w-pad;
     drawDim(.53*progress,ink);
     card(x,y,w,h);
@@ -351,17 +379,17 @@ const Postal = (() => {
     drawText(catalog,right,y+10,warm,{align:'right'});
     rect(ctx,x+pad,y+22,w-2*pad,1,rule);
     stamp(L.def.theme,x+pad,y+27,50,56);
+    if (done) postmark(x+59,y+72);
     const tx = x+74, avail = right-tx;
     const prefix = done ? 'POSTAL SELLADA' : 'DESTINO '+num;
     drawText(prefix,tx,y+30,warm);
     const name = L.def.name.toUpperCase();
     let size = 2, lines = wrapText(name,Math.floor((avail/2+1)/6));
     if (lines.length>2 || lines.some(l=>textWidth(l,2)>avail)) { size=1; lines=wrapText(name,Math.floor((avail+1)/6)); }
-    const ny = y + (lines.length===1 ? 49 : 44);
-    lines.forEach((s,i)=>drawText(s,tx,ny+i*(size===2?19:12),ink,{scale:size}));
+    const ny = y + (lines.length===1 ? 49 : 43);
+    lines.forEach((s,i)=>drawText(s,tx,ny+i*(size===2?22:12),ink,{scale:size}));
     if (!done) {
       rect(ctx,x+pad,y+87,w-2*pad,1,rule);
-      const tips = wrapText(L.def.tip,Math.floor((w-2*pad+1)/6));
       tips.forEach((s,i)=>drawText(s,x+pad,y+94+i*10,muted));
       const duration = clamp(Game.stateT/2.8,0,1);
       rect(ctx,x+pad,y+h-10,w-2*pad,2,rule);
