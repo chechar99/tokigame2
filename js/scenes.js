@@ -21,30 +21,6 @@ function drawDim(a = 0.55, col = '#0e0a18') {
   ctx.globalAlpha = 1;
 }
 
-function drawRope(x0, x1, y) {
-  ctx.fillStyle = '#4a2a14'; ctx.fillRect(x0 - 1, y - 1, x1 - x0 + 2, 4);
-  for (let x = x0; x < x1; x++) {
-    ctx.fillStyle = ((x + y) >> 1) % 2 ? '#c8964e' : '#f4dca4';
-    ctx.fillRect(x, y, 1, 1);
-    ctx.fillStyle = ((x + y + 1) >> 1) % 2 ? '#c8964e' : '#8a5e2c';
-    ctx.fillRect(x, y + 1, 1, 1);
-  }
-}
-
-function drawLogo(x, y, s = 5) {
-  const str = 'TOKI';
-  drawText(str, x + 3, y + 4, '#140806', { align: 'center', scale: s });
-  drawText(str, x, y, '#f08a24', { align: 'center', scale: s, outline: '#3a1608', ow: 2 });
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, W, y + s * 3); ctx.clip();
-  drawText(str, x, y, '#ffd84a', { align: 'center', scale: s });
-  ctx.restore();
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, y + s, W, 1); ctx.clip();
-  drawText(str, x, y, '#fff6c8', { align: 'center', scale: s });
-  ctx.restore();
-}
-
 function drawDialog(text, typed, portrait) {
   const bh = 44, by = 18, bx = 6, bw = W - 12;
   drawPanel(bx, by, bw, bh);
@@ -68,31 +44,10 @@ function drawDialog(text, typed, portrait) {
   }
 }
 
-// ================= Pantalla inicial =================
+// Boot is already the playable cover. Audio unlocks on the first input.
 const Boot = {
-  update() {
-    if (Input.action) {
-      Sound.init();
-      Sound.sfx('select');
-      Intro.start();
-      setState('intro');
-      Game.fade = 1;
-    }
-  },
-  draw() {
-    ctx.fillStyle = '#140e22'; ctx.fillRect(0, 0, W, H);
-    const R = mulberry32(3);
-    for (let i = 0; i < 60; i++) {
-      const x = Math.floor(R() * W), y = Math.floor(R() * H);
-      ctx.fillStyle = (i + Math.floor(Game.t * 2)) % 7 === 0 ? '#ffffff' : '#5a4a7a';
-      ctx.fillRect(x, y, 1, 1);
-    }
-    const img = ART.toki.idle[Math.floor(Game.t * 3) % 2];
-    ctx.drawImage(img, Math.round(W / 2 - 28), 40, 56, 44);
-    drawText('TOKI', W / 2, 96, '#ffd84a', { align: 'center', scale: 2, outline: '#3a1608' });
-    if (blinkOn(1.5)) drawText(IS_TOUCH ? 'TOCÁ PARA COMENZAR' : 'HACÉ CLIC O PRESIONÁ ENTER', W / 2, 126, '#ffffff', { align: 'center', outline: '#1a1020' });
-    drawText('(MEJOR CON SONIDO)', W / 2, 142, '#8a7aaa', { align: 'center' });
-  },
+  update() { Title.update(); },
+  draw() { Title.draw(); },
 };
 
 // ================= Intro =================
@@ -383,79 +338,66 @@ const Intro = {
 
 // ================= Título =================
 const Title = {
+  save: undefined,
+  confirming: false,
+  readSave() { this.save = hasTrailSave() ? trailSaveInfo() : null; },
   start() {
     setState('title');
-    this.cam = 0;
-    Game.fade = 1;
+    this.confirming = false;
+    this.readSave();
+    Game.fade = .35;
     Sound.play('title');
   },
   buttons() {
-    return { intro: { x: 4, y: H - 16, w: 58, h: 12 }, sound: { x: W - 16, y: 3, w: 13, h: 13 } };
+    const sw = Math.round(Math.min(this.save ? 138 : 158, W*(this.save ? .35 : .49)));
+    const rest = W-sw-42, introW = this.save ? Math.round(rest*.55) : rest;
+    const box = Math.min(W-24,262), mx = Math.round((W-box)/2);
+    return {
+      start:{x:6,y:134,w:sw,h:21},
+      intro:{x:sw+8,y:134,w:introW,h:21},
+      fresh:{x:sw+8+introW,y:134,w:rest-introW,h:21},
+      sound:{x:W-28,y:134,w:23,h:21},
+      cancel:{x:mx+12,y:103,w:81,h:20},
+      confirm:{x:mx+box-108,y:103,w:96,h:20},
+    };
   },
-  update(dt) {
-    this.cam += 50 * dt;
+  update() {
+    if (this.save === undefined) this.readSave();
     const b = this.buttons();
     const p = Input.tap;
-    if (p && inRect(p, b.sound)) { Sound.toggleMute(); return; }
-    if ((p && inRect(p, b.intro)) || Input.keyI) { Sound.sfx('select'); Intro.start(); setState('intro'); Game.fade = 1; return; }
-    if (Input.action && Game.stateT > 0.3) { Sound.sfx('select'); newGame(); Game.fade = 1; }
-    if (Math.random() < dt * 8) spawn(this.cam + W / 2 - 22, GROUND - 1, rand(-40, -10), rand(-12, -4), 0.4, '#c89a6a', { kind: 'dust', size: 3 });
-    updateParticles(dt);
+    const hit = r => p && p.x>=r.x && p.x<r.x+r.w && p.y>=r.y-2 && p.y<r.y+r.h+2;
+    if (this.confirming) {
+      if (hit(b.confirm) || Input.keyN) {
+        this.confirming = false; Sound.sfx('select'); newGame(); Game.fade = .45;
+      } else if (hit(b.cancel) || Input.esc || (!p && Input.action)) {
+        this.confirming = false; Sound.sfx('select');
+      }
+      return;
+    }
+    if (hit(b.sound)) { Sound.toggleMute(); Sound.play('title'); return; }
+    if (hit(b.intro) || Input.keyI) {
+      Sound.sfx('select'); Intro.start(); setState('intro'); Game.fade = .5; return;
+    }
+    if (this.save && (hit(b.fresh) || Input.keyN)) {
+      Sound.sfx('select'); this.confirming = true; return;
+    }
+    if (hit(b.start) || (!p && Input.action)) {
+      Sound.sfx('select');
+      if (hasTrailSave()) resumeTrail(); else newGame();
+      Game.fade = .45;
+    }
   },
   draw() {
-    const cx = Math.round(this.cam);
-    drawBG('sierras', cx, Game.t);
-    drawLayerImg(ART.bg.sierras.ground, 1, cx, GROUND - 2);
-    drawParticles(cx);
-    ctx.drawImage(ART.toki.run[Math.floor(Game.t * 12) % 4], Math.round(W / 2 - 28), GROUND - 21);
-    const st = Game.t % 3;
-    if (st < 1.5) {
-      const w = Math.max(2, Math.round(12 * Math.abs(Math.cos(Game.t * 4))));
-      ctx.drawImage(ART.soga, Math.round(W / 2 + 40 - st * 50 - w / 2), GROUND - 34, w, 12);
-    }
-
-    const bob = Math.round(Math.sin(Game.t * 2) * 2);
-    drawLogo(Math.round(W / 2), 22 + bob, 5);
-    const lw = textWidth('TOKI', 5);
-    drawRope(Math.round(W / 2 - lw / 2 - 6), Math.round(W / 2 + lw / 2 + 6), 63 + bob);
-    drawText('UNA AVENTURA EN CÓRDOBA', W / 2, 71, '#ffffff', { align: 'center', outline: '#2a1a3a' });
-
-    if (blinkOn(1.2)) {
-      drawText(IS_TOUCH ? 'TOCÁ PARA JUGAR' : 'PRESIONÁ ESPACIO O ENTER', W / 2, 92, '#ffd84a', { align: 'center', outline: '#3a1608' });
-    }
-    if (IS_TOUCH) {
-      drawText('DERECHA: SALTAR   IZQUIERDA: LADRAR', W / 2, 108, '#fff4d8', { align: 'center', outline: '#1a1020' });
-    } else {
-      drawText('ESPACIO/^: SALTAR   X: LADRAR', W / 2, 108, '#fff4d8', { align: 'center', outline: '#1a1020' });
-    }
-    drawText(IS_TOUCH ? 'TOCÁ DOS VECES = SALTO DOBLE' : 'SALTÁ 2 VECES = SALTO DOBLE', W / 2, 119, '#c8e0ff', { align: 'center', outline: '#1a1020' });
-
-    drawText('RÉCORD ' + String(Game.high).padStart(6, '0'), 5, 5, '#ffe070', { outline: '#1a1020' });
     const b = this.buttons();
-    drawButtonFrame(b.intro);
-    drawText('VER INTRO', b.intro.x + 3, b.intro.y + 3, '#ffffff');
-    drawSoundButton(b.sound);
+    Postal.cover();
+    Postal.menu(b,this.save);
+    if (this.confirming) Postal.freshDialog(b,this.save);
   },
 };
 
 // ================= Overlays de juego =================
 function drawLevelIntro() {
-  const k = clamp(Game.stateT * 4, 0, 1);
-  const bw = Math.round(W * k);
-  ctx.globalAlpha = 0.85;
-  ctx.fillStyle = '#140e22';
-  ctx.fillRect(Math.round(W / 2 - bw / 2), 42, bw, 70);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#f0e0c0';
-  ctx.fillRect(Math.round(W / 2 - bw / 2), 42, bw, 1);
-  ctx.fillRect(Math.round(W / 2 - bw / 2), 111, bw, 1);
-  if (k < 1) return;
-  const n = Game.levelIndex + 1;
-  const loop = L.loop > 0 ? ' - VUELTA ' + (L.loop + 1) : '';
-  drawText('NIVEL ' + n + loop, W / 2, 50, '#ffd84a', { align: 'center', scale: 2, outline: '#3a1608' });
-  drawText(L.def.name, W / 2, 70, '#ffffff', { align: 'center', outline: '#1a1020' });
-  drawText(L.def.tip, W / 2, 86, '#9ad2f6', { align: 'center' });
-  if (Game.stateT > 0.6 && blinkOn(2)) drawText('¡PREPARADA!', W / 2, 118, '#ffffff', { align: 'center', outline: '#1a1020' });
+  Postal.journey(false);
 }
 
 function pauseButtons() {
@@ -472,24 +414,7 @@ function drawPause() {
 }
 
 function drawLevelDone() {
-  if (Game.stateT < 0.7) return;
-  const pw = 180, ph = 104, px = Math.round(W / 2 - pw / 2), py = 34;
-  drawPanel(px, py, pw, ph);
-  drawText('¡NIVEL COMPLETO!', W / 2, py + 8, '#ffd84a', { align: 'center', outline: '#3a1608' });
-  const rows = [
-    ['SOGAS', 'X' + L.sogas],
-    ['ANIMALES', String(L.animals)],
-    [L.damage ? 'TE MOJASTE...' : '¡SIN MOJARSE!', L.damage ? '+0' : '+' + L.bonus],
-    ['PUNTOS', String(Game.score).padStart(6, '0')],
-  ];
-  rows.forEach(([a, b], i) => {
-    if (Game.stateT < 0.9 + i * 0.25) return;
-    const y = py + 26 + i * 13;
-    drawText(a, px + 12, y, i === 3 ? '#ffe070' : '#fff4d8');
-    drawText(b, px + pw - 12, y, i === 3 ? '#ffe070' : '#ffffff', { align: 'right' });
-  });
-  ctx.drawImage(ART.soga, px + pw - 12 - textWidth('X' + L.sogas) - 14, py + 23);
-  if (Game.stateT > 1.8 && blinkOn(2)) drawText(IS_TOUCH ? 'TOCÁ PARA SEGUIR' : 'ESPACIO PARA SEGUIR', W / 2, py + ph - 14, '#ffffff', { align: 'center' });
+  Postal.journey(true);
 }
 
 // ================= Game Over =================

@@ -4,7 +4,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #140e22;
+  background: #163f44;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
@@ -24,32 +24,33 @@ canvas {
 #rotate {
   display: none;
   position: fixed;
-  inset: 0;
-  z-index: 10;
-  background: #140e22;
-  color: #ffe6a8;
+  top: calc(50% + 36vw);
+  bottom: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  color: #f1e0bb;
   font-family: monospace;
-  font-size: 20px;
-  font-weight: bold;
-  text-align: center;
-  flex-direction: column;
+  font-size: clamp(11px, 3.2vw, 15px);
+  line-height: 1.45;
   align-items: center;
   justify-content: center;
-  gap: 28px;
+  gap: 20px;
 }
 
 #rotate .phone {
-  width: 46px;
-  height: 80px;
-  border: 5px solid #ffe6a8;
-  border-radius: 8px;
-  animation: spin 2s ease-in-out infinite;
+  width: 12px;
+  height: 22px;
+  border: 2px solid #f1e0bb;
+  border-radius: 3px;
+  transform: rotate(90deg);
+  animation: spin 4s ease-in-out infinite;
 }
 
 #rotate .screen {
-  margin: 8px 5px;
-  height: 54px;
-  background: #c77a3e;
+  margin: 2px 1px;
+  height: 16px;
+  background: #d39370;
 }
 
 @keyframes spin {
@@ -59,4 +60,8 @@ canvas {
 
 @media (orientation: portrait) and (pointer: coarse) {
   #rotate { display: flex; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #rotate .phone { animation: none; }
 }
