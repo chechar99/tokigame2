@@ -1,0 +1,19 @@
+name: Pruebas del paseo
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recorrido:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Jugar la campaña en Chrome
+        run: node tests/paseo.mjs

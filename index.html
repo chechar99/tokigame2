@@ -6,23 +6,29 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#140e22">
+  <meta name="theme-color" content="#18383a">
+  <meta name="description" content="Un paseo de plataformas por Córdoba. Saltá y ladrá con Toki, descubrí hallazgos y juntá las siete postales del camino a casa.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.json">
   <title>Toki - Una aventura en Córdoba</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="game"></canvas>
+  <canvas id="game" aria-label="Toki: una aventura de plataformas en Córdoba. Espacio para saltar, X para ladrar, P para pausar.">Necesitás un navegador con soporte para canvas para jugar con Toki.</canvas>
 
   <div id="rotate">
     <div class="phone"><div class="screen"></div></div>
-    <p>Girá tu celular<br>para jugar con Toki</p>
+    <p>Podés jugar así o girar el celu<br>para ver mejor el camino.</p>
   </div>
 
   <script src="js/engine.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/art.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/destinos.js"></script>
+  <script src="js/hallazgos.js"></script>
+  <script src="js/ruta.js"></script>
+  <script src="js/postal.js"></script>
   <script src="js/scenes.js"></script>
   <script src="js/main.js"></script>
 </body>
