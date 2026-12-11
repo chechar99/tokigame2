@@ -131,6 +131,7 @@ function startLevel(i) {
   particles = []; texts = [];
   Game.combo = 0; Game.comboT = 0; Game.shake = 0; Game.speed = def.speed;
   addObj({ type: 'deco', kind: THEME[def.theme].sign, x: 30, w: 70 });
+  Hallazgos.startRoute();
   generate();
   setState('levelIntro');
   Sound.play(def.music);
@@ -243,8 +244,8 @@ const PAT = {
   power(x) {
     if (x - L.lastPower < 1500) return PAT.sogaArc(x);
     L.lastPower = x;
-    addSogaArc(x, 4, 54, 28);
-    addPower(x + 27, GROUND - 52, Game.hearts < 3 && Math.random() < 0.7 ? 'bone' : 'umbrella');
+    addSogaArc(x, 4, 54, 24);
+    addPower(x + 27, GROUND - 14, Game.hearts < 3 ? 'bone' : 'umbrella');
     return 60;
   },
   hedge(x) {
@@ -338,6 +339,8 @@ function generate() {
   const limit = camX + W + 140;
   while (L.nextGen < limit && !L.finishPlaced) {
     if (L.nextGen > L.length - 180) { placeFinish(); break; }
+    const stop = Hallazgos.generateStop(L.nextGen);
+    if (stop) { L.nextGen += stop; continue; }
     const d = Math.min(1.4, (L.nextGen / L.length) * 0.8 + L.loop * 0.3);
     const len = pickPattern(d)(L.nextGen, d);
     L.nextGen += len + randi(44, 92) - Math.floor(Math.min(d, 1) * 24);
@@ -439,10 +442,7 @@ function updateToki(dt, control) {
   T.wetT = Math.max(0, T.wetT - dt);
   T.barkT = Math.max(0, T.barkT - dt);
   T.barkCd = Math.max(0, T.barkCd - dt);
-  if (T.umbrella > 0) {
-    T.umbrella -= dt;
-    if (T.umbrella <= 0) floatText(T.x, T.y - 30, 'SIN PARAGUAS', '#ffd0a0');
-  }
+  Hallazgos.tickPowers(dt);
 
   // avance y paredes
   let nx = T.x + Game.speed * dt;
@@ -468,10 +468,13 @@ function updateToki(dt, control) {
       T.vy = -JUMP_V; T.onGround = false; T.coyote = 0; T.jumps = 1; T.buffer = 0;
       Sound.sfx('jump');
       for (let i = 0; i < 5; i++) spawn(T.x - 4, T.y - 1, rand(-40, 10), rand(-20, 0), 0.3, '#d8c8a8', { kind: 'dust', size: 3 });
-    } else if (T.jumps < 2) {
-      T.vy = -DJUMP_V; T.jumps = 2; T.buffer = 0;
+    } else if (T.jumps < (T.feather > 0 ? 3 : 2)) {
+      T.jumps = Math.max(1, T.jumps) + 1; T.buffer = 0;
+      const triple = T.jumps === 3;
+      // On a high platform the feather should not launch Toki off the screen.
+      T.vy = triple ? -Math.min(DJUMP_V, Math.sqrt(2 * GRAV * Math.max(0, T.y - 47))) : -DJUMP_V;
       Sound.sfx('djump');
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; spawn(T.x, T.y - 4, Math.cos(a) * 50, Math.sin(a) * 25, 0.3, '#ffffff', { kind: 'star' }); }
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; spawn(T.x, T.y - 4, Math.cos(a) * 50, Math.sin(a) * 25, 0.3, triple ? '#ddafff' : '#ffffff', { kind: triple ? 'feather' : 'star' }); }
     }
   }
   if (T.vy >= 0 || (control && Input.jumpPressed)) T.assistedLift = false;
@@ -554,6 +557,7 @@ function bark() {
   const T = toki;
   T.barkT = 0.32; T.barkCd = 0.4;
   Sound.sfx('bark');
+  Hallazgos.lightBeacon();
   floatText(T.x + 18, T.y - 30, choice(['¡GUAU!', '¡GUAU!', '¡WOF!']), '#ffffff', 0.55);
 }
 
@@ -639,24 +643,18 @@ function collectSoga(o) {
 
 // ================= Actualización de objetos =================
 const UPD = {
+  wisp(o) { Hallazgos.touchWisp(o); },
   soga(o, dt) {
     o.t += dt;
+    if (toki.magnet > 0 && !L.boss && !L.finished) Hallazgos.attract(o, dt);
     if (Math.abs(o.x - (toki.x + 2)) < 12 && o.y > toki.y - 22 && o.y < toki.y + 5) collectSoga(o);
   },
   power(o, dt) {
     o.t += dt;
+    if (Game.state !== 'play' || L.finished || L.boss) return;
     if (Math.abs(o.x - (toki.x + 2)) < 14 && o.y > toki.y - 26 && o.y < toki.y + 8) {
       o.dead = true;
-      sparkle(o.x, o.y, 12, '#ffd040');
-      if (o.kind === 'umbrella') {
-        toki.umbrella = 9;
-        Sound.sfx('power');
-        floatText(toki.x, toki.y - 34, '¡PARAGUAS!', '#f8d040', 1.2);
-      } else {
-        Sound.sfx('heart');
-        if (Game.hearts < MAX_HEARTS) { Game.hearts++; floatText(toki.x, toki.y - 34, '¡HUESO! +1 VIDA', '#ff8090', 1.2); }
-        else { Game.score += 300; floatText(toki.x, toki.y - 34, '+300', '#ffe070', 1.2); }
-      }
+      Hallazgos.collectPower(o);
     }
   },
   puddle(o) {
@@ -675,6 +673,7 @@ const UPD = {
     if (o.x < camX + W - 20) o.active = true;
     if (!o.active) return;
     o.t += dt;
+    if (Hallazgos.dryStretch(o.x + 6, o.x + 36)) { o.phase = 'idle'; return; }
     const cyc = o.t % 3.2;
     o.phase = cyc < 1.3 ? 'idle' : cyc < 1.8 ? 'warn' : 'rain';
     const rx0 = o.x + 6, rx1 = o.x + 36;
@@ -1392,7 +1391,7 @@ const DRAW = {
     ctx.drawImage(ART.soga, Math.round(o.x - cx - w / 2), y - 6, w, 12);
   },
   power(o, cx) {
-    const img = o.kind === 'umbrella' ? ART.umbrella : ART.bone;
+    const img = Hallazgos.powerImage(o.kind);
     const x = Math.round(o.x - cx), y = Math.round(o.y + Math.sin(o.t * 3) * 3);
     ctx.fillStyle = '#ffffff';
     for (let i = 0; i < 6; i++) {
@@ -1511,6 +1510,7 @@ function drawWorld() {
   for (const o of obj) if (o.type === 'gap' || o.type === 'puddle' || o.type === 'finish') DRAW[o.type](o, cx);
   for (const o of obj) if (o.type === 'plat' || o.type === 'tub' || o.type === 'sprinkler' || o.type === 'fountain' || o.type === 'cannon' || o.type === 'balloon') DRAW[o.type](o, cx);
   for (const o of obj) if (o.type === 'soga' || o.type === 'power') DRAW[o.type](o, cx);
+  Hallazgos.drawTargets(cx);
   for (const o of obj) if (o.type === 'animal') DRAW.animal(o, cx);
   const dashing = L.boss && L.boss.kind === 'gato' && L.boss.state === 'dash';
   if (L.boss && !dashing) drawBoss(cx);
@@ -1584,11 +1584,7 @@ function drawHUD() {
     drawText(L.boss.hint, W / 2, 36, '#fff4d8', { align: 'center', outline: '#1a1020' });
   }
 
-  if (toki.umbrella > 0) {
-    ctx.drawImage(ART.umbrella, 3, 24);
-    ctx.fillStyle = '#1a1020'; ctx.fillRect(20, 30, 32, 4);
-    ctx.fillStyle = '#f8d040'; ctx.fillRect(21, 31, Math.round(30 * toki.umbrella / 9), 2);
-  }
+  Hallazgos.drawHUD();
   if (Game.combo > 1 && Game.comboT > 0) {
     drawText('COMBO X' + Game.combo, W / 2, 22, '#ff9ad0', { align: 'center', outline: '#1a1020' });
   }
