@@ -129,7 +129,7 @@ function startLevel(i) {
   });
   camX = toki.x - TOKI_SX;
   particles = []; texts = [];
-  Game.combo = 0; Game.comboT = 0; Game.speed = def.speed;
+  Game.combo = 0; Game.comboT = 0; Game.shake = 0; Game.speed = def.speed;
   addObj({ type: 'deco', kind: THEME[def.theme].sign, x: 30, w: 70 });
   generate();
   setState('levelIntro');
@@ -763,12 +763,13 @@ const UPD = {
 };
 
 // ================= Mundo =================
+function routeSpeedAt(x) {
+  const prog = clamp(x / L.length, 0, 1);
+  return lerp(L.def.speed, L.def.speedMax, prog) * (1 + 0.10 * Math.min(4, L.loop));
+}
+
 function updateWorld(dt, control) {
-  if (L.boss) Game.speed = 0;
-  else {
-    const prog = clamp(toki.x / L.length, 0, 1);
-    Game.speed = (L.def.speed + (L.def.speedMax - L.def.speed) * prog) * (1 + 0.10 * Math.min(4, L.loop));
-  }
+  Game.speed = L.boss ? 0 : routeSpeedAt(toki.x);
   if (Game.comboT > 0) { Game.comboT -= dt; if (Game.comboT <= 0) Game.combo = 0; }
   updateToki(dt, control);
   if (Game.state === 'gameover') return;
